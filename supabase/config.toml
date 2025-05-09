@@ -1,0 +1,5 @@
+
+project_id = "qpdiugwwxvtwaokmfayw"
+
+[functions.generate-slide]
+verify_jwt = true
