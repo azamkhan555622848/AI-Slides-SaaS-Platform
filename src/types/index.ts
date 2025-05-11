@@ -1,3 +1,7 @@
+export * from './slide';
+export * from './ast';
+export * from './theme';
+
 export type Message = {
   id: string;
   content: string;
@@ -8,6 +12,7 @@ export type Message = {
 export type Slide = {
   id: string;
   code: string;
+  html?: string;
   title?: string;
   order?: number;
 };
@@ -27,20 +32,23 @@ export type User = {
   subscription?: 'free' | 'premium' | 'enterprise';
 };
 
-export interface Theme {
+export type Theme = {
   id: string;
   name: string;
+  fontFamily: string;
   colors: {
+    primary: string;
+    secondary: string;
     background: string;
     text: string;
-    accent: string;
-    secondary: string;
+    accent?: string;
   };
-  fonts: {
+  fontSize?: {
+    base: string;
     heading: string;
-    body: string;
+    subheading: string;
   };
-}
+};
 
 export type Presentation = {
   id: string;

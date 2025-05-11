@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Code, Eye, Brain, ChevronLeft, ChevronRight, Keyboard } from "lucide-react";
+import { Code, Eye, Brain, ChevronLeft, ChevronRight, Keyboard, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -18,16 +18,68 @@ import {
 } from "@/components/ui/tooltip";
 import FilmstripNavigation from "@/components/FilmstripNavigation";
 import SlideDots from "@/components/SlideDots";
+import { Skeleton } from "@/components/ui/skeleton";
+import ThinkingPanel from "@/components/ThinkingPanel";
 
 // Define your slide's design resolution
 const DESIGN_WIDTH = 1280; // HD
 const DESIGN_HEIGHT = 720;
+
+// ⬇️ new lazy wrapper
+const IFrameSlide = lazy(() => import("@/components/viewers/IFrameSlide"));
+
+// Sample AI function calls for demonstration
+const sampleFunctionCalls = [
+  {
+    name: "insertImage",
+    params: {
+      src: "https://example.com/chart.png",
+      alt: "Sales performance chart",
+      width: 640,
+      position: "center"
+    },
+    reasoning: "Adding visual data representation to reinforce key metrics"
+  },
+  {
+    name: "applyTheme",
+    params: {
+      colorScheme: "blue-gradient",
+      fontFamily: "Montserrat",
+      spacing: "comfortable"
+    },
+    reasoning: "Corporate presentation requires professional appearance with adequate whitespace"
+  },
+  {
+    name: "structureContent",
+    params: {
+      layout: "two-column",
+      emphasis: "right",
+      balance: 0.4
+    },
+    reasoning: "Content hierarchy places explanatory text left, key points right for visual flow"
+  }
+];
+
+// Sample design principles
+const designPrinciples = [
+  'Visual Hierarchy', 
+  'Rule of Thirds', 
+  'Color Harmony', 
+  'Typography Scale', 
+  'White Space', 
+  'Alignment'
+];
 
 const EditorCanvas = () => {
   const [activeTab, setActiveTab] = useState<"code" | "preview" | "thinking">("preview");
   const [isThemeApplied, setIsThemeApplied] = useState<boolean>(false);
   const [showKeyboardHints, setShowKeyboardHints] = useState<boolean>(true);
   const [showFilmstrip, setShowFilmstrip] = useState<boolean>(true);
+  
+  // Thinking tab state
+  const [thinkingLog, setThinkingLog] = useState<string[]>([]);
+  const [expandedFunctions, setExpandedFunctions] = useState<Record<number, boolean>>({});
+  const thinkingLogBottomRef = useRef<HTMLDivElement>(null);
   
   const [previewScale, setPreviewScale] = useState(1);
   const aspectContainerRef = useRef<HTMLDivElement>(null);
@@ -47,9 +99,8 @@ const EditorCanvas = () => {
   const currentIndex = slides.findIndex((slide) => slide.id === currentSlideId);
   
   const onCodeChange = (slideId: string) => (value: string | undefined) => {
-    if (value) {
+    if (value !== undefined) {
       updateSlideCode(slideId, value);
-      setIsThemeApplied(false);
     }
   };
 
@@ -133,96 +184,78 @@ const EditorCanvas = () => {
     };
   }, [currentSlideId, showFilmstrip, slides, activeTab]);
 
+  // Toggle function call details
+  const toggleFunctionExpand = (index: number) => {
+    setExpandedFunctions(prev => ({
+      ...prev,
+      [index]: !prev[index]
+    }));
+  };
+  
+  // Simulate adding to thinking log - in a real app, this would be called when AI generates content
+  const addToThinkingLog = (message: string) => {
+    setThinkingLog(prev => [...prev, message]);
+  };
+
+  // Simulate a thinking process when switching to the thinking tab
+  useEffect(() => {
+    if (activeTab === "thinking" && thinkingLog.length === 0) {
+      // Simulate streaming thoughts
+      const thoughts = [
+        "Analyzing slide content structure...",
+        "Identifying key message points...",
+        "Evaluating visual hierarchy...",
+        "Determining optimal layout based on content density...",
+        "Applying color theory principles for visual appeal...",
+        "Adjusting typography for readability at presentation distance...",
+        "Finalizing slide design with balanced visual weight..."
+      ];
+      
+      // Add thoughts with delay to simulate streaming
+      let delay = 0;
+      thoughts.forEach(thought => {
+        setTimeout(() => {
+          addToThinkingLog(thought);
+        }, delay);
+        delay += 800;
+      });
+    }
+  }, [activeTab, thinkingLog.length]);
+  
+  // Auto-scroll to bottom when thinking log updates
+  useEffect(() => {
+    if (activeTab === "thinking" && thinkingLogBottomRef.current) {
+      thinkingLogBottomRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [thinkingLog, activeTab]);
+
   const renderPreview = (htmlCode: string) => {
-    console.log("[EditorCanvas] renderPreview called, Raw HTML length:", htmlCode?.length || 0);
+    let finalCode = htmlCode;
     
-    const themedCode = isThemeApplied 
-      ? htmlCode 
-      : applyThemeToSlideCode(htmlCode, currentTheme);
-    console.log("[EditorCanvas] Themed HTML to render length:", themedCode?.length || 0);
-
-    // Add a minimum viable HTML if the code is too short or empty
-    const safeHtmlCode = (!themedCode || themedCode.length < 20) ? 
-      `<!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Empty Slide</title>
-        <style>
-          body {
-            font-family: system-ui, -apple-system, sans-serif;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            background: #f5f5f5;
-            color: #333;
-          }
-        </style>
-      </head>
-      <body>
-        <div>Click to edit this slide.</div>
-      </body>
-      </html>` : themedCode;
-
+    // Apply theme if needed
+    if (isThemeApplied && htmlCode) {
+      finalCode = applyThemeToSlideCode(htmlCode, currentTheme);
+    }
+    
+    // Ensure we have at least a basic HTML structure
+    if (finalCode.length < 30) {
+      finalCode = `<div style="height: 100%; display: flex; justify-content: center; align-items: center; font-family: sans-serif; color: #666;">Add your HTML content</div>`;
+    }
+    
     return (
-      <div className="slide-preview-outer-wrapper w-full h-full flex flex-col items-center justify-center p-1 bg-gray-200">
+      <div ref={aspectContainerRef} className="relative h-full flex items-center justify-center bg-gray-200 rounded-md overflow-hidden">
         <div
-          ref={aspectContainerRef}
-          className="slide-preview-aspect-container bg-gray-400 shadow-xl rounded-sm overflow-hidden flex items-center justify-center"
           style={{
-            width: "100%",
-            maxWidth: "1200px", 
-            aspectRatio: `${DESIGN_WIDTH} / ${DESIGN_HEIGHT}`,
-            position: "relative",
-            minHeight: "200px", // Ensure minimum height
-            minWidth: "300px",  // Ensure minimum width
+            width: `${DESIGN_WIDTH}px`,
+            height: `${DESIGN_HEIGHT}px`,
+            transform: `scale(${previewScale})`,
+            transformOrigin: "center center",
           }}
+          className="bg-white shadow-md transition-transform duration-300 ease-in-out"
         >
-          <iframe
-            srcDoc={safeHtmlCode}
-            title="Slide Preview"
-            className="border-0 shadow-inner"
-            style={{
-              width: `${DESIGN_WIDTH}px`,
-              height: `${DESIGN_HEIGHT}px`,
-              transform: `scale(${previewScale || 0.1})`,
-              transformOrigin: "0 0",
-              backgroundColor: "white",
-              transition: "transform 0.2s ease-out",
-              minWidth: "300px",  // Ensure minimum content size
-              minHeight: "200px", // Ensure minimum content size
-            }}
-            sandbox="allow-scripts allow-same-origin"
-            loading="eager" // Load eagerly
-            onLoad={() => {
-              // Force recalculation after iframe load
-              setTimeout(() => {
-                if (aspectContainerRef.current) {
-                  const containerWidth = aspectContainerRef.current.offsetWidth;
-                  const containerHeight = aspectContainerRef.current.offsetHeight;
-                  const scale = Math.min(containerWidth / DESIGN_WIDTH, containerHeight / DESIGN_HEIGHT);
-                  setPreviewScale(Math.max(0.1, scale));
-                }
-              }, 50);
-            }}
-          />
-        </div>
-        <div className="preview-controls-area w-full max-w-3xl p-2 mt-1 flex flex-col items-center">
-          {showKeyboardHints && (
-            <div className="keyboard-hint text-xs text-gray-600 text-center mb-2">
-              <Keyboard size={12} className="inline mr-1" />
-              Use arrow keys to navigate slides (Space for next, F for filmstrip)
-            </div>
-          )}
-          <div className="flex justify-center pointer-events-auto">
-            <SlideDots
-              totalSlides={slides.length}
-              currentIndex={currentIndex}
-              onDotClick={(index) => selectSlide(slides[index].id)}
-            />
-          </div>
+          <Suspense fallback={<Skeleton className="w-full h-full" />}>
+            <IFrameSlide html={finalCode} />
+          </Suspense>
         </div>
       </div>
     );
@@ -242,12 +275,12 @@ const EditorCanvas = () => {
 
   // Monaco editor options
   const editorOptions = {
-    readOnly: false,
     minimap: { enabled: false },
-    scrollBeyondLastLine: false,
-    lineNumbers: "on" as const,
+    fontSize: 14,
     wordWrap: "on" as const,
-    automaticLayout: true
+    scrollBeyondLastLine: false,
+    renderLineHighlight: "all" as const,
+    scrollbar: { vertical: "auto" as const },
   };
 
   return (
@@ -445,46 +478,13 @@ const EditorCanvas = () => {
                   </div>
 
                   {activeTab === "thinking" && (
-                    <div className="border rounded-md h-[300px] p-6 bg-white shadow-sm overflow-y-auto">
-                      <h4 className="text-lg mb-3 font-medium text-primary">AI Design Analysis</h4>
-                      <div className="space-y-4">
-                        <div className="bg-gradient-to-r from-purple-50 to-indigo-50 p-4 rounded-md border border-purple-100 shadow-sm">
-                          <h5 className="font-medium text-sm mb-2 text-gray-700 flex items-center">
-                            <span className="bg-primary text-white w-5 h-5 inline-flex items-center justify-center rounded-full text-xs mr-2">1</span>
-                            Content Analysis
-                          </h5>
-                          <ul className="text-sm text-gray-600 space-y-1 pl-7">
-                            <li className="list-disc">Analyzing slide content structure and hierarchy</li>
-                            <li className="list-disc">Identifying key message points</li>
-                            <li className="list-disc">Evaluating content-to-space ratio</li>
-                          </ul>
-                        </div>
-                        
-                        <div className="bg-gradient-to-r from-indigo-50 to-blue-50 p-4 rounded-md border border-indigo-100 shadow-sm">
-                          <h5 className="font-medium text-sm mb-2 text-gray-700 flex items-center">
-                            <span className="bg-indigo-500 text-white w-5 h-5 inline-flex items-center justify-center rounded-full text-xs mr-2">2</span>
-                            Visual Layout
-                          </h5>
-                          <ul className="text-sm text-gray-600 space-y-1 pl-7">
-                            <li className="list-disc">Applying visual weight principles</li>
-                            <li className="list-disc">Optimizing white space distribution</li>
-                            <li className="list-disc">Creating balanced element alignment</li>
-                          </ul>
-                        </div>
-                        
-                        <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 rounded-md border border-blue-100 shadow-sm">
-                          <h5 className="font-medium text-sm mb-2 text-gray-700 flex items-center">
-                            <span className="bg-blue-500 text-white w-5 h-5 inline-flex items-center justify-center rounded-full text-xs mr-2">3</span>
-                            Theme Integration
-                          </h5>
-                          <ul className="text-sm text-gray-600 space-y-1 pl-7">
-                            <li className="list-disc">Applying color theory for visual harmony</li>
-                            <li className="list-disc">Ensuring typography consistency with theme</li>
-                            <li className="list-disc">Implementing visual style patterns across slides</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
+                    <ThinkingPanel 
+                      logEntries={thinkingLog}
+                      functionCalls={sampleFunctionCalls}
+                      expandedFunctions={expandedFunctions}
+                      onToggleFunction={toggleFunctionExpand}
+                      designPrinciples={designPrinciples}
+                    />
                   )}
                 </div>
               ))}

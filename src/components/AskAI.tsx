@@ -14,6 +14,7 @@ import { defaultHTML } from "@/utils/consts";
 // We'll create a simplified version of these
 import { Button } from "@/components/ui/button";
 import { Input } from '@/components/ui/input';
+import { StreamControllerRef } from "@/components/editor/EditorSidebar";
 
 // DeepSeek API details
 // API key is now read from environment variables (Vite)
@@ -86,6 +87,7 @@ export interface AskAIProps {
   isAiWorking: boolean;
   onAiWorkingChange: (isProcessing: boolean) => void;
   onSlideHtmlGenerated: (html: string) => void;
+  streamController?: StreamControllerRef | null;
 }
 
 /**
@@ -94,7 +96,8 @@ export interface AskAIProps {
 const AskAI: React.FC<AskAIProps> = ({
   isAiWorking,
   onAiWorkingChange,
-  onSlideHtmlGenerated
+  onSlideHtmlGenerated,
+  streamController
 }) => {
   const [prompt, setPrompt] = useState<string>("");
   const [conversation, setConversation] = useState<Array<{ role: 'user' | 'assistant', content: string }>>([]);
@@ -158,28 +161,37 @@ const AskAI: React.FC<AskAIProps> = ({
   // Mock implementation that doesn't require an API key
   const mockGenerateSlide = async (userMessage: string) => {
     console.log("Using mock implementation to generate slide");
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
     
-    // Generate HTML based on the user's message
-    const mockHtml = `
-    <html>
-    <body>
-    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:linear-gradient(135deg,#f5f7fa,#c3cfe2);padding:2rem;">
-      <h1 style="font-size:2.5rem;color:#333;margin-bottom:1rem;">${userMessage}</h1>
-      <div style="display:flex;gap:2rem;flex-wrap:wrap;justify-content:center;">
-        <div style="background:white;padding:1.5rem;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1);width:280px;">
-          <h3 style="color:#4a6fa5;margin-bottom:0.8rem;">Key Point 1</h3>
-          <p>Information about ${userMessage} point 1.</p>
-        </div>
-        <div style="background:white;padding:1.5rem;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1);width:280px;">
-          <h3 style="color:#4a6fa5;margin-bottom:0.8rem;">Key Point 2</h3>
-          <p>Information about ${userMessage} point 2.</p>
-        </div>
-      </div>
-    </div>
-    </body>
-    </html>`;
+    // Generate HTML chunks to simulate streaming
+    const mockHtmlChunks = [
+      `<html>\n<body>\n<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:linear-gradient(135deg,#f5f7fa,#c3cfe2);padding:2rem;">`,
+      `\n\n<h1 style="font-size:2.5rem;color:#333;margin-bottom:1rem;">${userMessage}</h1>`,
+      `\n\n<div style="display:flex;gap:2rem;flex-wrap:wrap;justify-content:center;">`,
+      `\n\n<div style="background:white;padding:1.5rem;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1);width:280px;">`,
+      `\n<h3 style="color:#4a6fa5;margin-bottom:0.8rem;">Key Point 1</h3>`,
+      `\n<p>Information about ${userMessage} point 1.</p>`,
+      `\n</div>`,
+      `\n\n<div style="background:white;padding:1.5rem;border-radius:8px;box-shadow:0 4px 6px rgba(0,0,0,0.1);width:280px;">`,
+      `\n<h3 style="color:#4a6fa5;margin-bottom:0.8rem;">Key Point 2</h3>`,
+      `\n<p>Information about ${userMessage} point 2.</p>`,
+      `\n</div>`,
+      `\n</div>\n</div>\n</body>\n</html>`
+    ];
+    
+    let completeHtml = '';
+    
+    // Simulate incremental updates
+    for (const chunk of mockHtmlChunks) {
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      completeHtml += chunk;
+      
+      // If stream controller is available, send chunk through it
+      if (streamController) {
+        streamController.addChunk(chunk);
+      }
+    }
     
     // Add AI response to conversation
     setConversation(prev => [
@@ -190,8 +202,8 @@ const AskAI: React.FC<AskAIProps> = ({
       }
     ]);
     
-    // Generate the slide
-    onSlideHtmlGenerated(mockHtml);
+    // Generate the slide with the complete HTML
+    onSlideHtmlGenerated(completeHtml);
     
     // Play success sound
     playSuccessSound();
@@ -307,7 +319,19 @@ const AskAI: React.FC<AskAIProps> = ({
           }
         ]);
         
-        // Send the HTML to the parent component to create a new slide
+        // If we have a stream controller, break the HTML into chunks
+        if (streamController) {
+          // Split HTML in logical chunks for streaming
+          const chunks = splitHtmlIntoChunks(slideHtml);
+          
+          for (const chunk of chunks) {
+            // Process each chunk with a small delay to simulate streaming
+            await new Promise(resolve => setTimeout(resolve, 100));
+            streamController.addChunk(chunk);
+          }
+        }
+        
+        // Send the complete HTML to the parent component to create a new slide
         onSlideHtmlGenerated(slideHtml);
         
         // Play a success sound
@@ -350,6 +374,39 @@ const AskAI: React.FC<AskAIProps> = ({
         description: error instanceof Error ? error.message : 'Failed to call the DeepSeek API',
       });
     }
+  };
+
+  // Function to split HTML into logical chunks for streaming
+  const splitHtmlIntoChunks = (html: string): string[] => {
+    // Simple implementation that splits by tags
+    const tagRegex = /(<\/?(?:html|body|div|h[1-6]|p|ul|ol|li|table|tr|td|img)[^>]*>)/gi;
+    const parts = html.split(tagRegex);
+    
+    const chunks: string[] = [];
+    let currentChunk = '';
+    
+    for (let i = 0; i < parts.length; i++) {
+      currentChunk += parts[i];
+      
+      // Create a new chunk at logical break points or when chunk gets too large
+      if (
+        i % 3 === 0 || // Every few parts
+        currentChunk.length > 100 || // When chunk gets large enough
+        parts[i].match(/<\/(div|h[1-6]|p|li)>/) // After closing certain tags
+      ) {
+        if (currentChunk.trim()) {
+          chunks.push(currentChunk);
+          currentChunk = '';
+        }
+      }
+    }
+    
+    // Add any remaining content
+    if (currentChunk.trim()) {
+      chunks.push(currentChunk);
+    }
+    
+    return chunks;
   };
 
   return (

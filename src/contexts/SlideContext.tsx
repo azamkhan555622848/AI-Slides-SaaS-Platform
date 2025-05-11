@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useTransition } from "react";
 import { Slide } from "@/types/slide";
 import { nanoid } from "nanoid";
 import { useToast } from "@/components/ui/use-toast";
 import { SlideAST } from "@/types/ast";
-import { astToHTML, htmlToAST } from "@/utils/astSerializer";
+import { astToHtml } from "@/utils/astToHtml";
+import { htmlChunkToAst } from "@/utils/htmlChunkToAst";
 import { Theme } from "@/types";
 
 // Define interface for initial data
@@ -44,6 +45,7 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
   const [currentSlideId, setCurrentSlideId] = useState<string | null>(initialData?.currentSlideId || null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme | undefined>(initialData?.currentTheme);
+  const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
   // Initialize with a default slide
@@ -171,9 +173,9 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
   const getSlideAST = (id: string): SlideAST[] => {
     const html = getSlideHTML(id);
     try {
-      return htmlToAST(html);
+      return htmlChunkToAst(html);
     } catch (error) {
-      console.error('Error parsing HTML to AST:', error);
+      console.error('[SlideContext] Error parsing HTML to AST:', error);
       toast({
         title: "Error Parsing Slide",
         description: "Could not parse slide content to AST format",
@@ -188,19 +190,17 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
       // Get current AST
       const currentAST = getSlideAST(id);
       
-      // Apply the updater function
-      const updatedAST = updater(currentAST);
-      
-      // Convert back to HTML and update the slide
-      const html = astToHTML(updatedAST);
-      updateSlideHTML(id, html);
-      
-      toast({
-        title: "Slide Updated",
-        description: "Slide content has been updated",
+      // Use startTransition to avoid blocking the UI
+      startTransition(() => {
+        // Apply the updater function
+        const updatedAST = updater(currentAST);
+        
+        // Convert back to HTML and update the slide
+        const html = astToHtml(updatedAST);
+        updateSlideHTML(id, html);
       });
     } catch (error) {
-      console.error('Error updating AST:', error);
+      console.error('[SlideContext] Error updating AST:', error);
       toast({
         title: "Update Failed",
         description: "Could not update slide content",
@@ -220,7 +220,7 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
       value={{
         slides,
         currentSlideId,
-        isProcessing,
+        isProcessing: isProcessing || isPending,
         addSlide,
         removeSlide,
         selectSlide,
