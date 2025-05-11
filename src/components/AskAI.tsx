@@ -378,34 +378,45 @@ const AskAI: React.FC<AskAIProps> = ({
 
   // Function to split HTML into logical chunks for streaming
   const splitHtmlIntoChunks = (html: string): string[] => {
-    // Simple implementation that splits by tags
-    const tagRegex = /(<\/?(?:html|body|div|h[1-6]|p|ul|ol|li|table|tr|td|img)[^>]*>)/gi;
-    const parts = html.split(tagRegex);
-    
+    // Attempt to split into more meaningful segments. This is still heuristic.
+    // Regex to find tags and the content that follows them, or just tags.
+    const segmentRegex = /(<\/?(?:html|body|div|h[1-6]|p|ul|ol|li|table|tr|td|img)[^>]*>|[^<]+)/gi;
+    const parts = html.match(segmentRegex) || [];
+
     const chunks: string[] = [];
     let currentChunk = '';
-    
+    const MIN_CHUNK_SIZE = 50; // Minimum characters to try and accumulate
+    const MAX_CHUNK_SIZE = 200; // Maximum size before forcing a chunk
+
     for (let i = 0; i < parts.length; i++) {
-      currentChunk += parts[i];
-      
-      // Create a new chunk at logical break points or when chunk gets too large
-      if (
-        i % 3 === 0 || // Every few parts
-        currentChunk.length > 100 || // When chunk gets large enough
-        parts[i].match(/<\/(div|h[1-6]|p|li)>/) // After closing certain tags
-      ) {
+      const part = parts[i];
+      currentChunk += part;
+
+      // Determine if it's a good time to make a chunk
+      // 1. If the current chunk is reasonably large
+      // 2. Or if we are at the end of the HTML
+      // 3. Or if the part is a significant closing tag (heuristic)
+      if (currentChunk.length >= MIN_CHUNK_SIZE && 
+          (currentChunk.length >= MAX_CHUNK_SIZE || 
+           part.match(/<\/(html|body|div|h[1-6]|p|ul|ol)>/i) || 
+           i === parts.length - 1)) {
         if (currentChunk.trim()) {
-          chunks.push(currentChunk);
+          chunks.push(currentChunk.trim());
           currentChunk = '';
         }
       }
     }
-    
-    // Add any remaining content
+
+    // Add any remaining content from currentChunk
     if (currentChunk.trim()) {
-      chunks.push(currentChunk);
+      chunks.push(currentChunk.trim());
     }
     
+    // If no chunks were made (e.g., very short HTML), push the whole thing
+    if (chunks.length === 0 && html.trim()) {
+      chunks.push(html.trim());
+    }
+
     return chunks;
   };
 
