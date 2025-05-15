@@ -1,4 +1,3 @@
-
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, Save, Presentation } from "lucide-react";
@@ -9,6 +8,7 @@ import { Theme, User } from "@/types";
 import RevisionHistory from "./RevisionHistory";
 import { Link } from "react-router-dom";
 import { useSlideContext } from "@/contexts/SlideContext";
+import { useToast } from "@/hooks/use-toast";
 
 interface EditorHeaderProps {
   title: string;
@@ -34,6 +34,18 @@ const EditorHeader = ({
   isProcessing
 }: EditorHeaderProps) => {
   const { presentationId } = useSlideContext();
+  const { toast } = useToast();
+  
+  const handlePresentClick = (e: React.MouseEvent) => {
+    if (!presentationId) {
+      e.preventDefault();
+      toast({
+        title: "Save Required",
+        description: "Please save your presentation before presenting it.",
+        variant: "destructive"
+      });
+    }
+  };
   
   return (
     <div className="h-16 border-b flex items-center justify-between px-6 bg-background">
@@ -62,7 +74,7 @@ const EditorHeader = ({
       <div className="flex items-center gap-4">
         <RevisionHistory />
         
-        <Link to={`/presentation/${presentationId}`} target="_blank">
+        <Link to={`/presentation/${presentationId}`} target="_blank" onClick={handlePresentClick}>
           <Button 
             variant="outline" 
             size="sm" 
