@@ -284,7 +284,7 @@ const EditorSidebar: React.FC = () => {
   // Handle when AI generates slide HTML
   const handleSlideHtmlGenerated = (html: string) => {
     if (html && html.trim().length > 0) {
-      getSlideHTML(html);
+      handleNewSlideFromAI(html);
     }
   };
 
@@ -332,7 +332,6 @@ const EditorSidebar: React.FC = () => {
                   isAiWorking={isAiWorking}
                   onAiWorkingChange={setIsAiWorking}
                   onSlideHtmlGenerated={handleSlideHtmlGenerated}
-                  streamController={streamControllerRef.current}
                 />
               </TabsContent>
               
