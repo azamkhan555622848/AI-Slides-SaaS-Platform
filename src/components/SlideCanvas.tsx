@@ -82,8 +82,8 @@ const SlideCanvas = ({
     console.log(`[SlideCanvas] renderPreview called. Raw HTML length: ${htmlCode?.length || 0}`);
     // Apply theme to the slide code if needed
     const themedCode = isThemeApplied 
-      ? htmlCode 
-      : applyThemeToSlideCode(htmlCode, theme);
+      ? applyThemeToSlideCode(htmlCode, theme)
+      : htmlCode;
     console.log(`[SlideCanvas] renderPreview: Themed HTML to render length: ${themedCode?.length || 0}`);
     
     return (
@@ -118,7 +118,9 @@ const SlideCanvas = ({
 
   // Apply theme when it changes
   useEffect(() => {
-    setIsThemeApplied(true);
+    // setIsThemeApplied(true); // Let's manage this manually for now or via a UI toggle later
+                              // Forcing it true here might always apply the theme over AI's direct output.
+                              // We want to see AI's raw output first clearly.
   }, [theme]);
 
   // Hide keyboard hints after 10 seconds

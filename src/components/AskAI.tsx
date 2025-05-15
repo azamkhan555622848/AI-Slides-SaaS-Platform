@@ -26,14 +26,21 @@ console.log("AskAI Component: Attempting to load DEEPSEEK_API_KEY from .env via 
 console.log("AskAI Component: Loaded DEEPSEEK_API_KEY:", DEEPSEEK_API_KEY ? "Key Loaded (First 5 chars: " + DEEPSEEK_API_KEY.substring(0,5) + "...)" : "Key NOT Loaded or Empty");
 
 // Helper function to unescape HTML entities
-const unescapeHtml = (html: string) => {
-  if (!html) return "";
-  return html
+const unescapeHtml = (html: string): string => {
+  if (!html || typeof html !== 'string') return "";
+  let unescapedHtml = html;
+  // Iteratively unescape &amp; first to handle multiple levels of escaping for ampersands
+  while (unescapedHtml.includes("&amp;")) {
+    unescapedHtml = unescapedHtml.replace(/&amp;/g, '&');
+  }
+  // Then unescape other common entities
+  unescapedHtml = unescapedHtml
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&') // Also handle ampersands if they are double-escaped
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+    .replace(/&#39;/g, "'")
+    .replace(/&#039;/g, "'"); // Also handle numeric entity for apostrophe
+  return unescapedHtml;
 };
 
 // Simple success audio implementation
@@ -325,7 +332,12 @@ const AskAI: React.FC<AskAIProps> = ({
       let slideHtml = '';
       if (htmlMatch) {
         slideHtml = unescapeHtml(htmlMatch[0]);
-        console.log("Extracted HTML from response:", slideHtml.substring(0, 100) + "...");
+        console.log("[AskAI] Extracted HTML from response (first 300 chars):", slideHtml.substring(0, 300) + (slideHtml.length > 300 ? "..." : ""));
+        // Add a more specific log for style attributes
+        const styleAttrMatch = slideHtml.match(/style=("[^"]*"|'[^']*')/i);
+        if (styleAttrMatch && styleAttrMatch[0]) {
+          console.log("[AskAI] First detected style attribute in extracted HTML:", styleAttrMatch[0].substring(0,100) + "...");
+        }
         
         // Add the AI response to the conversation
         setConversation(prev => [
