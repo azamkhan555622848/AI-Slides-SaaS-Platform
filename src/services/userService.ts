@@ -1,5 +1,7 @@
-
 import { supabase } from "@/integrations/supabase/client";
+
+// Check if we're in development mode
+const isDev = import.meta.env.MODE === 'development';
 
 interface ProfileUpdateData {
   name?: string;
@@ -53,6 +55,23 @@ export async function getProfileAnalytics() {
 
 export async function getUserDetails() {
   try {
+    // Use mock implementation in development mode to avoid auth errors
+    if (isDev) {
+      console.log("[DEV MODE] Using mock user details");
+      return {
+        id: "mock-user-id",
+        email: "mock-user@example.com",
+        name: "Mock User",
+        avatar_url: null,
+        lastSignInAt: new Date().toISOString(),
+        subscription: "free",
+        presentations_limit: 10,
+        presentations_created: 0,
+        message_count: 0,
+        message_limit: 10
+      };
+    }
+
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) {
       throw new Error("User not authenticated");
