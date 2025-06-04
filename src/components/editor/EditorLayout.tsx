@@ -3,21 +3,24 @@ import EditorSidebar from "@/components/editor/EditorSidebar";
 import EditorCanvas from "@/components/editor/EditorCanvas";
 import EditorHeader from "@/components/editor/EditorHeader";
 import { useSlideContext } from "@/contexts/SlideContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePresentations } from "@/hooks/usePresentations";
 import { 
   ResizablePanelGroup, 
   ResizablePanel, 
   ResizableHandle 
 } from "@/components/ui/resizable";
-import { useState } from "react";
 
 const EditorLayout = () => {
-  const [title, setTitle] = useState<string>("Untitled Presentation");
-  const { 
+  const {
     addSlide,
     currentTheme,
     isProcessing,
+    setCurrentTheme,
+    presentationTitle,
+    setPresentationTitle,
   } = useSlideContext();
+  const { signOut } = useAuth();
   
   const { 
     handleSavePresentation,
@@ -29,7 +32,7 @@ const EditorLayout = () => {
   };
 
   const handleSave = async () => {
-    await handleSavePresentation(title);
+    await handleSavePresentation(presentationTitle);
   };
 
   return (
@@ -45,9 +48,9 @@ const EditorLayout = () => {
         {/* Main Content Area */}
         <ResizablePanel defaultSize={75} id="content-panel">
           <div className="flex flex-col h-full overflow-hidden">
-            <EditorHeader 
-              title={title}
-              setTitle={setTitle}
+            <EditorHeader
+              title={presentationTitle}
+              setTitle={setPresentationTitle}
               onAddNewSlide={handleAddSlide}
               onSavePresentation={handleSave}
               currentTheme={currentTheme || { 
@@ -61,9 +64,9 @@ const EditorLayout = () => {
                   text: "#333333"
                 }
               }}
-              onThemeChange={() => {}} // We'll implement this later
+              onThemeChange={setCurrentTheme}
               user={{ id: "1", name: "User", email: "user@example.com" }}
-              onSignOut={() => {}} // We'll implement this later
+              onSignOut={signOut}
               isProcessing={isProcessing || isSaving}
             />
             <EditorCanvas />

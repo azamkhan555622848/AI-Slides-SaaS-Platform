@@ -56,11 +56,13 @@ These instructions will get you a copy of the project up and running on your loc
     (or `yarn install` or `pnpm install`)
 
 3.  **Set up environment variables:**
-    Create a `.env` file in the root of your project and add your DeepSeek API key:
+    Create a `.env` file in the root of your project and add your API keys:
     ```env
     VITE_DEEPSEEK_API_KEY=your_deepseek_api_key_here
+    VITE_SUPABASE_URL=your_supabase_url
+    VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
     ```
-    Replace `your_deepseek_api_key_here` with your actual API key.
+    Replace the placeholders with your actual credentials.
 
 4.  **Run the development server:**
     ```bash
