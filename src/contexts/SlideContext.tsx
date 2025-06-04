@@ -12,6 +12,7 @@ interface InitialData {
   slides?: Slide[];
   currentSlideId?: string;
   currentTheme?: Theme;
+  presentationTitle?: string;
 }
 
 interface SlideContextType {
@@ -20,6 +21,10 @@ interface SlideContextType {
   isProcessing: boolean;
   presentationId: string | null;
   setPresentationId: (id: string | null) => void;
+  presentationTitle: string;
+  setPresentationTitle: (title: string) => void;
+  setSlides: (slides: Slide[]) => void;
+  setCurrentTheme: (theme: Theme) => void;
   addSlide: () => string;
   removeSlide: (id: string) => void;
   selectSlide: (id: string) => void;
@@ -47,6 +52,7 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
   const [currentSlideId, setCurrentSlideId] = useState<string | null>(initialData?.currentSlideId || null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme | undefined>(initialData?.currentTheme);
+  const [presentationTitle, setPresentationTitle] = useState<string>(initialData?.presentationTitle || 'Untitled Presentation');
   const [presentationId, setPresentationId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -226,6 +232,10 @@ export const SlideProvider: React.FC<SlideProviderProps> = ({ children, initialD
         isProcessing: isProcessing || isPending,
         presentationId,
         setPresentationId,
+        presentationTitle,
+        setPresentationTitle,
+        setSlides,
+        setCurrentTheme,
         addSlide,
         removeSlide,
         selectSlide,
